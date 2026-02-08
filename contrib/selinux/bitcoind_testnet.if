@@ -1,0 +1,73 @@
+## <summary>Bitcoin Core testnet SELinux interface definitions</summary>
+
+########################################
+## <summary>
+##   Execute bitcoind in the bitcoind_t domain.
+## </summary>
+## <param name="domain">
+##   <summary>
+##     Domain allowed to transition.
+##   </summary>
+## </param>
+#
+interface(`bitcoind_domtrans',`
+    gen_require(`
+        type bitcoind_t, bitcoind_exec_t;
+    ')
+    corecmd_search_bin($1)
+    domtrans_pattern($1, bitcoind_exec_t, bitcoind_t)
+')
+
+########################################
+## <summary>
+##   Execute bitcoin-qt in the bitcoind_qt_t domain.
+## </summary>
+## <param name="domain">
+##   <summary>
+##     Domain allowed to transition.
+##   </summary>
+## </param>
+#
+interface(`bitcoind_qt_domtrans',`
+    gen_require(`
+        type bitcoind_qt_t, bitcoind_qt_exec_t;
+    ')
+    corecmd_search_bin($1)
+    domtrans_pattern($1, bitcoind_qt_exec_t, bitcoind_qt_t)
+')
+
+########################################
+## <summary>
+##   Read bitcoind configuration files.
+## </summary>
+## <param name="domain">
+##   <summary>
+##     Domain allowed access.
+##   </summary>
+## </param>
+#
+interface(`bitcoind_read_conf',`
+    gen_require(`
+        type bitcoind_conf_t;
+    ')
+    allow $1 bitcoind_conf_t:dir list_dir_perms;
+    allow $1 bitcoind_conf_t:file read_file_perms;
+')
+
+########################################
+## <summary>
+##   Manage bitcoind data files (blocks, wallets, etc.).
+## </summary>
+## <param name="domain">
+##   <summary>
+##     Domain allowed access.
+##   </summary>
+## </param>
+#
+interface(`bitcoind_manage_data',`
+    gen_require(`
+        type bitcoind_var_t;
+    ')
+    allow $1 bitcoind_var_t:dir manage_dir_perms;
+    allow $1 bitcoind_var_t:file manage_file_perms;
+')

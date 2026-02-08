@@ -1,0 +1,25 @@
+# User systemd service: Bitcoin Core daemon on testnet
+# Install: mkdir -p ~/.config/systemd/user && sed 's|/home/cursor/src/btc29|'"$HOME"'/src/btc29|g' contrib/init/bitcoind-testnet.service > ~/.config/systemd/user/bitcoind-testnet.service
+#          systemctl --user daemon-reload && systemctl --user enable --now bitcoind-testnet.service
+# Or copy and edit the BTC29 path below if your repo is elsewhere.
+# Uses datadir under the btc29 tree so the GUI (bitcoin-qt -testnet -datadir=...) shares the same node.
+
+[Unit]
+Description=Bitcoin Core daemon (testnet)
+Documentation=https://github.com/bitcoin/bitcoin/blob/master/doc/init.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/home/cursor/src/btc29/build/bin/bitcoind -testnet -conf=/home/cursor/src/btc29/testnet-datadir/bitcoin.conf -datadir=/home/cursor/src/btc29/testnet-datadir -pid=/home/cursor/src/btc29/testnet-datadir/bitcoind.pid
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=600
+
+# Run as current user; no ProtectSystem so datadir is writable
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

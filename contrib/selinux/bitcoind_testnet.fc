@@ -1,0 +1,36 @@
+# SELinux File Contexts for Bitcoin Core testnet
+# Adjust the base path if btc29 is installed elsewhere.
+
+# Daemon binary
+/home/cursor/src/btc29/build/bin/bitcoind                 -- gen_context(system_u:object_r:bitcoind_exec_t,s0)
+
+# GUI binary
+/home/cursor/src/btc29/build/bin/bitcoin-qt               -- gen_context(system_u:object_r:bitcoind_qt_exec_t,s0)
+
+# CLI and utility binaries (run in caller domain, no transition)
+/home/cursor/src/btc29/build/bin/bitcoin-cli               -- gen_context(system_u:object_r:bin_t,s0)
+/home/cursor/src/btc29/build/bin/bitcoin-tx                -- gen_context(system_u:object_r:bin_t,s0)
+/home/cursor/src/btc29/build/bin/bitcoin-util              -- gen_context(system_u:object_r:bin_t,s0)
+/home/cursor/src/btc29/build/bin/bitcoin-wallet            -- gen_context(system_u:object_r:bin_t,s0)
+
+# Test binaries
+/home/cursor/src/btc29/build/bin/test_bitcoin              -- gen_context(system_u:object_r:bitcoind_test_exec_t,s0)
+/home/cursor/src/btc29/build/bin/test_bitcoin-qt           -- gen_context(system_u:object_r:bitcoind_test_exec_t,s0)
+
+# Testnet data directory (blocks, chainstate, wallets, cookie, lock, etc.)
+/home/cursor/src/btc29/testnet-datadir(/.*)?                  gen_context(system_u:object_r:bitcoind_var_t,s0)
+
+# Configuration file
+/home/cursor/src/btc29/testnet-datadir/bitcoin\.conf       -- gen_context(system_u:object_r:bitcoind_conf_t,s0)
+
+# Debug log
+/home/cursor/src/btc29/testnet-datadir/testnet3/debug\.log -- gen_context(system_u:object_r:bitcoind_log_t,s0)
+
+# PID file
+/home/cursor/src/btc29/testnet-datadir/bitcoind\.pid       -- gen_context(system_u:object_r:bitcoind_runtime_t,s0)
+
+# If installed system-wide (matches contrib/init/bitcoind.service paths)
+/usr/bin/bitcoind                                          -- gen_context(system_u:object_r:bitcoind_exec_t,s0)
+/etc/bitcoin(/.*)?                                            gen_context(system_u:object_r:bitcoind_conf_t,s0)
+/var/lib/bitcoind(/.*)?                                       gen_context(system_u:object_r:bitcoind_var_t,s0)
+/run/bitcoind(/.*)?                                           gen_context(system_u:object_r:bitcoind_runtime_t,s0)

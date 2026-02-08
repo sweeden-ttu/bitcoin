@@ -1,0 +1,217 @@
+# SELinux Type Enforcement policy for Bitcoin Core testnet daemon and GUI
+# Module: bitcoind_testnet
+# Version: 1.0.0
+
+policy_module(bitcoind_testnet, 1.0.0)
+
+########################################
+# Type declarations
+########################################
+
+# Daemon process type and domain
+type bitcoind_t;
+type bitcoind_exec_t;
+init_daemon_domain(bitcoind_t, bitcoind_exec_t)
+
+# GUI process type (runs under user session, not init)
+type bitcoind_qt_t;
+type bitcoind_qt_exec_t;
+userdom_user_application_domain(bitcoind_qt_t, bitcoind_qt_exec_t)
+
+# Data directory type (blocks, chainstate, wallets, pid, cookie)
+type bitcoind_var_t;
+files_type(bitcoind_var_t)
+
+# Configuration file type
+type bitcoind_conf_t;
+files_config_file(bitcoind_conf_t)
+
+# Log file type
+type bitcoind_log_t;
+logging_log_file(bitcoind_log_t)
+
+# PID / runtime type
+type bitcoind_runtime_t;
+files_pid_file(bitcoind_runtime_t)
+
+# Unit test executable type (test_bitcoin, test_bitcoin-qt)
+type bitcoind_test_exec_t;
+files_type(bitcoind_test_exec_t)
+
+# Unit test process type
+type bitcoind_test_t;
+domain_type(bitcoind_test_t)
+role system_r types bitcoind_test_t;
+
+########################################
+# bitcoind_t policy (daemon)
+########################################
+
+# Transition from init
+allow init_t bitcoind_exec_t:file { read open execute getattr };
+
+# Self capabilities
+allow bitcoind_t self:process { signal signull sigkill fork setrlimit };
+allow bitcoind_t self:fifo_file rw_fifo_file_perms;
+allow bitcoind_t self:unix_stream_socket create_stream_socket_perms;
+allow bitcoind_t self:tcp_socket create_stream_socket_perms;
+allow bitcoind_t self:udp_socket create_socket_perms;
+
+# Read config
+allow bitcoind_t bitcoind_conf_t:dir list_dir_perms;
+allow bitcoind_t bitcoind_conf_t:file read_file_perms;
+
+# Read/write data directory (blocks, chainstate, wallets, cookie, etc.)
+allow bitcoind_t bitcoind_var_t:dir create_dir_perms;
+allow bitcoind_t bitcoind_var_t:file manage_file_perms;
+allow bitcoind_t bitcoind_var_t:lnk_file read_lnk_file_perms;
+allow bitcoind_t bitcoind_var_t:sock_file manage_sock_file_perms;
+
+# Write log
+allow bitcoind_t bitcoind_log_t:dir create_dir_perms;
+allow bitcoind_t bitcoind_log_t:file manage_file_perms;
+
+# PID file
+allow bitcoind_t bitcoind_runtime_t:dir manage_dir_perms;
+allow bitcoind_t bitcoind_runtime_t:file manage_file_perms;
+
+# Network access (P2P, RPC)
+corenet_tcp_bind_generic_node(bitcoind_t)
+corenet_tcp_connect_all_ports(bitcoind_t)
+corenet_tcp_bind_all_unreserved_ports(bitcoind_t)
+corenet_udp_bind_generic_node(bitcoind_t)
+
+# DNS resolution
+sysnet_dns_name_resolve(bitcoind_t)
+
+# Read system state (/proc, /sys, time, random, etc.)
+kernel_read_system_state(bitcoind_t)
+kernel_read_kernel_sysctls(bitcoind_t)
+dev_read_urand(bitcoind_t)
+dev_read_rand(bitcoind_t)
+miscfiles_read_localization(bitcoind_t)
+
+# Read /etc for nsswitch, resolv.conf, passwd (getpwnam for -daemon)
+files_read_etc_files(bitcoind_t)
+auth_use_nsswitch(bitcoind_t)
+
+# Systemd notify socket
+ifdef(`init_dbus_chat',`
+    init_dbus_chat(bitcoind_t)
+')
+
+# Tmp access (PrivateTmp from service unit)
+files_tmp_filetrans(bitcoind_t, bitcoind_var_t, { dir file })
+
+# Execute self (fork)
+allow bitcoind_t bitcoind_exec_t:file execute_no_trans;
+
+# Syslog
+logging_send_syslog_msg(bitcoind_t)
+
+########################################
+# bitcoind_qt_t policy (GUI)
+########################################
+
+# User can run the GUI
+allow bitcoind_qt_t self:process { signal signull sigkill fork setrlimit getsched };
+allow bitcoind_qt_t self:fifo_file rw_fifo_file_perms;
+allow bitcoind_qt_t self:unix_stream_socket create_stream_socket_perms;
+allow bitcoind_qt_t self:tcp_socket create_stream_socket_perms;
+allow bitcoind_qt_t self:udp_socket create_socket_perms;
+allow bitcoind_qt_t self:shm create_shm_perms;
+
+# Shared data directory with daemon
+allow bitcoind_qt_t bitcoind_conf_t:dir list_dir_perms;
+allow bitcoind_qt_t bitcoind_conf_t:file read_file_perms;
+allow bitcoind_qt_t bitcoind_var_t:dir create_dir_perms;
+allow bitcoind_qt_t bitcoind_var_t:file manage_file_perms;
+allow bitcoind_qt_t bitcoind_var_t:lnk_file read_lnk_file_perms;
+allow bitcoind_qt_t bitcoind_var_t:sock_file manage_sock_file_perms;
+allow bitcoind_qt_t bitcoind_log_t:dir create_dir_perms;
+allow bitcoind_qt_t bitcoind_log_t:file manage_file_perms;
+
+# Network (same as daemon)
+corenet_tcp_bind_generic_node(bitcoind_qt_t)
+corenet_tcp_connect_all_ports(bitcoind_qt_t)
+corenet_tcp_bind_all_unreserved_ports(bitcoind_qt_t)
+corenet_udp_bind_generic_node(bitcoind_qt_t)
+sysnet_dns_name_resolve(bitcoind_qt_t)
+
+# System reads
+kernel_read_system_state(bitcoind_qt_t)
+dev_read_urand(bitcoind_qt_t)
+dev_read_rand(bitcoind_qt_t)
+miscfiles_read_localization(bitcoind_qt_t)
+files_read_etc_files(bitcoind_qt_t)
+auth_use_nsswitch(bitcoind_qt_t)
+
+# X11 / Wayland - allow the GUI to connect to X server
+optional_policy(`
+    xserver_non_drawing_client(bitcoind_qt_t)
+')
+
+# DBus for desktop integration
+optional_policy(`
+    dbus_system_bus_client(bitcoind_qt_t)
+    dbus_session_bus_client(bitcoind_qt_t)
+')
+
+# Read user home for .Xauthority, font cache, etc.
+userdom_read_user_home_content_files(bitcoind_qt_t)
+userdom_manage_user_tmp_files(bitcoind_qt_t)
+
+# Execute self
+allow bitcoind_qt_t bitcoind_qt_exec_t:file execute_no_trans;
+
+########################################
+# bitcoind_test_t policy (unit tests)
+########################################
+
+# Transition from user shell
+gen_require(`
+    type unconfined_t;
+')
+domain_entry_file(bitcoind_test_t, bitcoind_test_exec_t)
+domtrans_pattern(unconfined_t, bitcoind_test_exec_t, bitcoind_test_t)
+
+allow bitcoind_test_t self:process { signal signull fork setrlimit getsched };
+allow bitcoind_test_t self:fifo_file rw_fifo_file_perms;
+allow bitcoind_test_t self:unix_stream_socket create_stream_socket_perms;
+allow bitcoind_test_t self:tcp_socket create_stream_socket_perms;
+allow bitcoind_test_t self:udp_socket create_socket_perms;
+
+# Tests create temp datadirs, bind ports, etc.
+allow bitcoind_test_t bitcoind_var_t:dir manage_dir_perms;
+allow bitcoind_test_t bitcoind_var_t:file manage_file_perms;
+corenet_tcp_bind_generic_node(bitcoind_test_t)
+corenet_tcp_connect_all_ports(bitcoind_test_t)
+corenet_tcp_bind_all_unreserved_ports(bitcoind_test_t)
+corenet_udp_bind_generic_node(bitcoind_test_t)
+sysnet_dns_name_resolve(bitcoind_test_t)
+
+# Tests need /tmp for temp dirs
+files_manage_generic_tmp_dirs(bitcoind_test_t)
+files_manage_generic_tmp_files(bitcoind_test_t)
+
+# System reads
+kernel_read_system_state(bitcoind_test_t)
+dev_read_urand(bitcoind_test_t)
+dev_read_rand(bitcoind_test_t)
+miscfiles_read_localization(bitcoind_test_t)
+files_read_etc_files(bitcoind_test_t)
+auth_use_nsswitch(bitcoind_test_t)
+
+# Execute self and shell for functional tests
+allow bitcoind_test_t bitcoind_test_exec_t:file execute_no_trans;
+allow bitcoind_test_t bitcoind_exec_t:file { read open execute execute_no_trans getattr };
+corecmd_exec_bin(bitcoind_test_t)
+corecmd_exec_shell(bitcoind_test_t)
+
+# Python for functional tests
+gen_require(`
+    type bin_t;
+')
+allow bitcoind_test_t bin_t:file { read open execute execute_no_trans getattr };
+
+logging_send_syslog_msg(bitcoind_test_t)
